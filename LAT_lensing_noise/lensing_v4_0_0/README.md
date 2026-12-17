@@ -52,6 +52,31 @@ For most science cases, use the MV column of the iterative estimator:
     n1kk_ASO_deproj0_goal_fsky0p4_it_lT30-3000_lP30-5000.dat
 
 
+Covariance and SNR
+------------------
+
+The power spectrum of the reconstructed convergence is C_L^kappakappa + N0 + N1, before debiasing. Both biases enter
+the variance of the lensing power spectrum. Always combine N0 and N1 from the same estimator
+(`qe` or `it`) and the same type (TT, Pol or MV). The Gaussian covariance is diagonal in L, and with the Knox formula we have:
+
+```python
+import numpy as np
+
+name = 'ASO_deproj0_goal_fsky0p4_it_lT30-3000_lP30-5000.dat'
+L, n0_tt, n0_pol, n0_mv = np.loadtxt(f'nlkk_{name}', unpack=True)
+L, n1_tt, n1_pol, n1_mv = np.loadtxt(f'n1kk_{name}', unpack=True)
+
+# clkk: fiducial convergence power spectrum, for L = 0 to 4096
+fsky = 0.4
+sel = (L >= 2) & (L <= 4050)  # range where N1 is computed
+cov_clkk = 2 / ((2 * L[sel] + 1) * fsky) * (clkk[sel] + n0_mv[sel] + n1_mv[sel])**2 # Knox formula
+sigma_clkk = np.sqrt(cov_clkk)  # error bar per multipole
+
+# Total signal-to-noise ratio on the lensing power spectrum
+snr = np.sqrt(np.sum(clkk[sel]**2 / cov_clkk))
+```
+
+
 Method
 ------
 
@@ -63,7 +88,7 @@ Method
   the lowest multipoles (L < 20).
 - N1 is computed every 50 multipoles (and at a few multipoles below 50), then interpolated.
   It is set to zero for L < 2 and L > 4050.
-- The fiducial cosmology is the Planck FFP10 cosmology. N1 depends on the fiducial C_L^kappakappa.
+- The fiducial cosmology is the Planck FFP10 cosmology. N1 is proportional to the fiducial C_L^kappakappa.
 - For the iterative estimator, each iteration partially delenses the CMB, with an efficiency set by the N0
   of the previous iteration.
 
